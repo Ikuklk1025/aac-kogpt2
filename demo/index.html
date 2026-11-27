@@ -394,6 +394,7 @@ const JONG_COMBO={"ㄱㅅ":"ㄳ","ㄴㅈ":"ㄵ","ㄴㅎ":"ㄶ","ㄹㄱ":"ㄺ","�
 const VOW_SPLIT={}; Object.entries(VOW_COMBO).forEach(([k,v])=>VOW_SPLIT[v]=[k[0],k[1]]);
 const JONG_SPLIT={}; Object.entries(JONG_COMBO).forEach(([k,v])=>JONG_SPLIT[v]=[k[0],k[1]]);
 let st = {cho:"", jung:"", jong:""};
+let imeOn = false;   // 노트북 실제 키보드(IME)로 한글 조합 중인지
 const stEmpty = () => !st.cho && !st.jung && !st.jong;
 function comp(){
   const {cho,jung,jong} = st;
@@ -562,6 +563,11 @@ function sugState(){
   if (isInitialsInput(inp.value)) return {cur: inp.value, pending: ""};      // 초성만 쳤으면 문장 펼치기
   if (S.jamo && st.cho && !st.jong) return {cur: baseText(), pending: st.cho + st.jung};
   if (!stEmpty() && !(st.cho && st.jung)) return null;
+  // 노트북 실제 키보드(IME)로 칠 때: 화면 조합기 상태(st)가 비어 있으니 입력창 마지막 글자로 판단
+  const v = inp.value, last = v.slice(-1), k = last.charCodeAt(0) - 0xAC00;
+  if (S.jamo && CHO.includes(last)) return {cur: v.slice(0, -1), pending: last};                // 'ㅋ' -> 카/커/쿠…
+  if (S.jamo && imeOn && k >= 0 && k <= 11171 && k % 28 === 0)                                   // 조합 중인 '카' -> 카/칼/캄…
+    return {cur: v.slice(0, -1), pending: CHO[Math.floor(k / 588)] + JUNG[Math.floor((k % 588) / 28)]};
   return {cur: inp.value, pending: ""};
 }
 const sameState = (a, b) => !!a && !!b && a.cur === b.cur && a.pending === b.pending;
@@ -582,6 +588,9 @@ function onChange(){
   clearTimeout(timer); timer = setTimeout(fetchSuggest, isInitialsInput(inp.value) ? 700 : 150);
 }
 inp.addEventListener("input", () => { st = {cho:"", jung:"", jong:""}; onChange(); });
+// 실제 키보드로 한글 조합 중인지 (imeOn). 조합이 끝나면 추천 다시 요청
+inp.addEventListener("compositionstart", () => { imeOn = true; });
+inp.addEventListener("compositionend", () => { imeOn = false; onChange(); });
 function renderSug(cands, sents, q){
   lastCands = cands; lastSents = sents; lastQ = q;
   const c = $("#cands"); c.innerHTML = "";
@@ -593,7 +602,7 @@ function renderSug(cands, sents, q){
     const bar = document.createElement("i"); bar.style.width = Math.max(4, Math.round(x.p * 100)) + "%";
     pb.appendChild(bar); b.appendChild(pb);
     b.onclick = pick(() => {
-      if (q.pending) { const base = baseText(); st = {cho:"", jung:"", jong:""}; inp.value = base + x.c; onChange(); }  // 조합 중 음절을 이 글자로 바꿈
+      if (q.pending) { st = {cho:"", jung:"", jong:""}; inp.value = q.cur + x.c; onChange(); }  // 조합 중 음절을 이 글자로 바꿈
       else addText(x.c);
     });
     c.appendChild(b);

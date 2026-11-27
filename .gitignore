@@ -1,0 +1,24 @@
+# 데이터 (AI-Hub, 재배포 금지)
+data/*.pkl
+data/*.zip
+data/*.csv
+results/
+
+# 학습된 어댑터만 올림
+checkpoints/*
+!checkpoints/lora_prefix/
+!checkpoints/lora_context/
+
+# 개인 메모·작업 도구
+CLAUDE.md
+docs/PROJECT_INSTRUCTIONS.md
+docs/PRESENTATION.md
+tools/
+.claude/
+
+# 환경·빌드
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+dist/

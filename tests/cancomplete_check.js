@@ -1,0 +1,13 @@
+// 화면 canComplete(조합 중 음절 완성 판정) 결과를 JSON 으로 출력. tests/test_hangul.py 가 파이썬 결과와 비교
+// 사용: node tests/cancomplete_check.js <cases.json>   ([[글자, 조합 중 자모], ...])
+const fs = require("fs"), path = require("path");
+const html = fs.readFileSync(path.join(__dirname, "..", "demo", "index.html"), "utf8");
+const START = "/* ---------- 한글 조합 (두벌식) ---------- */", END = "/* ---------- 화면 키보드 ---------- */";
+const a = html.indexOf(START), b = html.indexOf(END);
+if (a < 0 || b < a) { console.error("index.html 에서 구간 표시를 못 찾음"); process.exit(1); }
+
+const inp = {value: ""};
+function onChange(){}
+eval(html.slice(a, b) + "\n;globalThis.__cc = canComplete;");
+const cases = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+process.stdout.write(JSON.stringify(cases.map(([ch, p]) => __cc(ch, p))));

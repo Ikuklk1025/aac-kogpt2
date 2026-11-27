@@ -1,0 +1,925 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AAC 입력 도우미</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{--fs:19}
+html{font-size:calc(var(--fs)*1px)}
+/* ---- 색 (iOS 시스템 색 기준: 밝게 / 어둡게 / 고대비) ---- */
+body[data-theme=light]{--bg:#F2F2F7;--panel:#FFFFFF;--panel2:#F2F2F7;--fill:rgba(120,120,128,.12);--text:#000000;--muted:#6C6C70;--sep:rgba(60,60,67,.16);
+  --brand:#007AFF;--brandsoft:rgba(0,122,255,.12);--ok:#34C759;--oktext:#248A3D;--oksoft:rgba(52,199,89,.16);--danger:#FF3B30;--dangersoft:rgba(255,59,48,.12);
+  --bubble:#E9E9EB;--kbbg:#D1D4DA;--key:#FFFFFF;--keyfn:#ADB2BC;--keyshadow:rgba(0,0,0,.28);--navbg:rgba(249,249,249,.82);--shadow:0 1px 3px rgba(0,0,0,.06),0 6px 20px rgba(0,0,0,.05)}
+body[data-theme=dark]{--bg:#000000;--panel:#1C1C1E;--panel2:#2C2C2E;--fill:rgba(118,118,128,.24);--text:#FFFFFF;--muted:#98989F;--sep:rgba(84,84,88,.55);
+  --brand:#0A84FF;--brandsoft:rgba(10,132,255,.2);--ok:#30D158;--oktext:#30D158;--oksoft:rgba(48,209,88,.18);--danger:#FF453A;--dangersoft:rgba(255,69,58,.2);
+  --bubble:#2C2C2E;--kbbg:#2A2A2C;--key:#5B5B5F;--keyfn:#3A3A3C;--keyshadow:rgba(0,0,0,.6);--navbg:rgba(28,28,30,.82);--shadow:none}
+body[data-theme=contrast]{--bg:#000;--panel:#000;--panel2:#000;--fill:#000;--text:#ffff00;--muted:#ffd400;--sep:#ffff00;
+  --brand:#ffff00;--brandsoft:#000;--ok:#00ff66;--oktext:#00ff66;--oksoft:#000;--danger:#ff3b3b;--dangersoft:#000;
+  --bubble:#222;--kbbg:#000;--key:#000;--keyfn:#222;--keyshadow:#000;--navbg:#000;--shadow:none}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard Variable",Pretendard,"Noto Sans KR","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:-.01em}
+.i{width:1.15em;height:1.15em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em}
+
+/* ---- 상단 바 (반투명 유리) ---- */
+header{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:14px;padding:10px 20px;background:var(--navbg);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid var(--sep)}
+.logo{width:38px;height:38px;border-radius:10px;flex:none;display:grid;place-items:center;color:#fff;background:linear-gradient(180deg,#3B9BFF,#0066E6)}
+body[data-theme=contrast] .logo{background:#ffff00;color:#000}
+.logo .i{width:22px;height:22px}
+.brand{font-size:1.08rem;font-weight:700}
+.sub{font-size:.74rem;color:var(--muted)}
+.chips{display:flex;gap:14px;align-items:center;margin-left:auto}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;font-weight:500;color:var(--muted);white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot.ok{background:var(--ok)}
+.dot.bad{background:var(--danger)}
+.tg{display:inline-flex;align-items:center;gap:8px;font-size:.85rem;font-weight:600;cursor:pointer;white-space:nowrap}
+#busy{display:inline-flex;align-items:center;gap:6px;font-size:.78rem;color:var(--muted);font-weight:500;min-height:1.2em}
+#busy:not(:empty)::before{content:"";width:12px;height:12px;border-radius:50%;border:2px solid var(--fill);border-top-color:var(--muted);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.hbtns{display:flex;gap:2px;align-items:center}
+.hbtns .btn{min-height:2.2rem;font-size:.86rem;padding:.25rem .6rem;background:transparent;border:none;color:var(--brand);font-weight:500;display:inline-flex;align-items:center;gap:5px;box-shadow:none}
+.hbtns .btn:hover{background:var(--fill)}
+
+/* ---- 본문 배치 ---- */
+main{display:grid;grid-template-columns:minmax(300px,360px) 1fr;gap:16px;padding:16px 20px;max-width:1500px;margin:auto}
+section{background:var(--panel);border-radius:20px;padding:16px;box-shadow:var(--shadow)}
+body[data-theme=contrast] section{border:2px solid var(--sep)}
+#left{display:flex;flex-direction:column}
+#right{display:flex;flex-direction:column;gap:12px}
+@media (min-width:900px) and (min-height:700px){
+  body{height:100vh;display:flex;flex-direction:column;overflow:hidden}
+  main{flex:1;min-height:0;width:100%}
+  section{min-height:0;overflow:auto}
+  #chat{flex:1;min-height:100px}
+}
+section,#inp{min-width:0}
+h2{margin:0;font-size:.82rem;color:var(--muted);font-weight:600;text-transform:none}
+.label{display:flex;align-items:center;gap:6px;font-weight:600;color:var(--muted);margin:0 2px 6px;font-size:.78rem}
+.label .hint{font-weight:400}
+.label .i{width:1em;height:1em;color:var(--brand)}
+
+/* ---- 버튼 ---- */
+.btn{font:inherit;cursor:pointer;border:none;background:var(--fill);color:var(--text);border-radius:12px;padding:.5rem .9rem;min-height:2.9rem;position:relative;overflow:hidden;user-select:none;-webkit-tap-highlight-color:transparent;transition:transform .1s,background .15s,opacity .15s;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn:active{transform:scale(.96);opacity:.85}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+body[data-theme=contrast] .btn{border:2px solid var(--sep)}
+.btn.sm{min-height:2.2rem;padding:.25rem .8rem;font-size:.9rem;border-radius:999px}
+.btn.on{background:var(--brand);color:#fff}
+body[data-theme=contrast] .btn.on{color:#000}
+.primary{background:var(--brand);color:#fff}
+body[data-theme=contrast] .primary{color:#000}
+.ok{background:var(--ok);color:#fff}
+body[data-theme=contrast] .ok{color:#000}
+.btn::after{content:"";position:absolute;left:0;bottom:0;height:5px;width:0;background:var(--brand)}
+.btn.dwelling::after{animation:dw var(--dw,1.2s) linear forwards}
+@keyframes dw{to{width:100%}}
+
+/* ---- 대화 (iMessage) ---- */
+.sos{width:100%;margin-bottom:14px;font-size:1rem;font-weight:600;background:var(--dangersoft);color:var(--danger)}
+.chathead{display:flex;align-items:center;justify-content:space-between;margin:0 2px 4px}
+.btn.link{min-height:0;padding:.2rem .3rem;background:none;color:var(--brand);font-size:.8rem;font-weight:500}
+#chat{height:300px;overflow:auto;padding:4px 0}
+.msgrow{display:flex;flex-direction:column;align-items:flex-start;margin:6px 2px;animation:pop .22s ease-out}
+.msgrow.you{align-items:flex-end}
+@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.98)}}
+.av{display:none}
+.msg{max-width:82%;padding:.5rem .85rem;border-radius:20px;font-size:1.05rem;line-height:1.38;word-break:break-word}
+.msg.other{background:var(--bubble);color:var(--text);border-bottom-left-radius:6px}
+.msg.you{background:var(--brand);color:#fff;border-bottom-right-radius:6px}
+body[data-theme=contrast] .msg.you{color:#000}
+.time{font-size:.66rem;color:var(--muted);margin:3px 8px 0}
+.empty{color:var(--muted);text-align:center;padding:40px 12px;font-size:.88rem;line-height:1.6}
+.empty .ico{display:block;margin:0 auto 10px;width:42px;height:42px;border-radius:50%;background:var(--fill);display:grid;place-items:center;color:var(--muted)}
+.prow{display:flex;gap:6px;align-items:center;margin-top:8px;padding:4px 4px 4px 14px;border:1px solid var(--sep);border-radius:999px;background:var(--panel)}
+.prow input{flex:1;font:inherit;font-size:1rem;padding:.35rem 0;border:none;background:transparent;color:var(--text);min-width:0;outline:none}
+.prow .btn{border-radius:999px;min-height:2.1rem;min-width:2.1rem;padding:0 .7rem}
+#bMic{background:transparent;color:var(--muted);padding:0}
+#micStatus{min-height:1.1em;font-size:.72rem;color:var(--muted);margin:4px 14px 0}
+.quick{display:flex;flex-wrap:wrap;gap:6px}
+.quick .btn{background:var(--fill);color:var(--text);font-weight:500}
+.quick .i{width:.9em;height:.9em;color:#FF9500}
+
+/* ---- 입력창 ---- */
+.composer{padding:2px 2px 0}
+.ctop{display:flex;align-items:center;gap:10px;margin:0 2px 8px;flex-wrap:wrap}
+.ctop #stat{flex:1;margin:0;justify-content:flex-end}
+#inp{width:100%;font:inherit;font-size:2.1rem;font-weight:600;padding:.4rem .9rem;border:1px solid var(--sep);border-radius:16px;background:var(--panel2);color:var(--text);outline:none;caret-color:var(--brand)}
+#inp:focus{border-color:var(--brand)}
+#inp::placeholder{color:var(--muted);opacity:.6;font-weight:500}
+#stat{min-height:1.5em;font-size:.82rem;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#stat b{color:var(--text);font-weight:600}
+#stat .save{background:var(--oksoft);color:var(--oktext);font-weight:700;border-radius:999px;padding:.1rem .6rem}
+
+/* ---- 추천: QuickType 막대 + 문장 목록 ---- */
+#cands{display:flex;min-height:3.8rem;background:var(--fill);border-radius:14px;padding:4px;gap:4px}
+.pill{flex:1;min-width:0;min-height:3.6rem;font-size:1.9rem;font-weight:500;background:transparent;border-radius:10px;padding:.1rem .4rem .45rem;animation:pop .18s ease-out}
+.pill:first-child{background:var(--panel);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.pill:hover{background:var(--panel)}
+body[data-theme=contrast] .pill{border:2px solid var(--sep)}
+.pb{position:absolute;left:22%;right:22%;bottom:7px;height:3px;border-radius:2px;background:var(--sep)}
+.pb i{display:block;height:100%;border-radius:2px;background:var(--brand)}
+#sents{display:flex;flex-direction:column;min-height:3rem;background:var(--panel2);border-radius:14px;overflow:hidden}
+body[data-theme=contrast] #sents{border:2px solid var(--sep)}
+.sent{justify-content:flex-start;width:100%;text-align:left;font-size:1.12rem;font-weight:500;line-height:1.3;background:transparent;border-radius:0;min-height:2.9rem;padding:.45rem .9rem;gap:10px;animation:pop .2s ease-out}
+.sent + .sent{box-shadow:inset 0 .5px 0 var(--sep)}
+.sent:hover{background:var(--fill)}
+.sent .ic{display:inline-flex;color:var(--brand)}
+.sent.mine .ic{color:#FF9500}
+.sent > span:nth-child(2){flex:1}
+.sent::before{content:"";order:3;width:8px;height:8px;border-top:2px solid var(--muted);border-right:2px solid var(--muted);transform:rotate(45deg);opacity:.5;flex:none;margin-right:4px}
+.skel{border-radius:10px;background:linear-gradient(90deg,var(--fill) 25%,var(--sep) 50%,var(--fill) 75%);background-size:200% 100%;animation:sh 1.1s linear infinite}
+.skel.c{flex:1;height:3.6rem}
+.skel.s{height:2.9rem;border-radius:0;margin:0}
+.skel.s + .skel.s{box-shadow:inset 0 .5px 0 var(--sep)}
+@keyframes sh{from{background-position:200% 0}to{background-position:-200% 0}}
+body[data-theme=contrast] .skel{background:#222;animation:none}
+
+#cands:empty::before,#sents:empty::before{margin:auto;color:var(--muted);opacity:.7;font-size:.85rem;padding:0 12px}
+#cands:empty::before{content:"글자를 치면 다음 글자 후보가 여기에 떠요"}
+#sents:empty::before{content:"상대방 말을 넣거나 글자를 치면 문장을 추천해요";padding:12px}
+
+/* ---- 키보드 (iOS) ---- */
+#kbWrap{background:var(--kbbg);border-radius:16px;padding:6px 5px 8px}
+body[data-theme=contrast] #kbWrap{border:2px solid var(--sep)}
+.kbrow{display:flex;gap:6px;justify-content:center;margin:7px 0}
+.key{flex:1;max-width:5rem;min-height:2.9rem;font-size:1.3rem;font-weight:400;padding:0;background:var(--key);color:var(--text);border-radius:7px;box-shadow:0 1px 0 var(--keyshadow)}
+.key:active{transform:none;opacity:1;background:var(--keyfn)}
+.key.fn{background:var(--keyfn);font-size:1.05rem}
+.key.on{background:var(--key);color:var(--brand)}
+
+/* ---- 하단 버튼 ---- */
+#ctl{display:grid;grid-template-columns:repeat(6,1fr) 1.4fr;gap:8px}
+#ctl .btn{font-size:.9rem;font-weight:500;min-height:3rem;padding:.2rem .3rem;flex-direction:column;gap:2px;background:var(--fill);color:var(--brand)}
+#ctl .btn .i{width:1.25em;height:1.25em}
+#ctl #bSay{flex-direction:row;font-size:1.15rem;font-weight:600;background:var(--brand);color:#fff;gap:8px}
+body[data-theme=contrast] #ctl #bSay{color:#000}
+
+/* ---- 스위치 (iOS 토글) / 슬라이더 ---- */
+input[type=checkbox]{appearance:none;-webkit-appearance:none;width:51px;height:31px;border-radius:999px;background:var(--fill);position:relative;cursor:pointer;flex:none;margin:0;transition:background .2s}
+input[type=checkbox]::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 1px 1px rgba(0,0,0,.16);transition:transform .2s}
+input[type=checkbox]:checked{background:var(--ok)}
+input[type=checkbox]:checked::after{transform:translateX(20px)}
+body[data-theme=contrast] input[type=checkbox]{border:2px solid var(--sep)}
+.tg input[type=checkbox]{transform:scale(.8)}
+input[type=range]{accent-color:var(--brand);width:160px}
+
+/* ---- 스위치 스캔 ---- */
+.scan-row{outline:5px solid #ff7a00;outline-offset:3px;border-radius:14px}
+.scan-item{outline:6px solid #ff2d55 !important;background:#ffe3e8 !important;color:#111 !important}
+#switchBtn{position:fixed;right:18px;bottom:18px;z-index:40;font:inherit;font-size:1.4rem;font-weight:700;padding:1rem 1.6rem;border-radius:999px;border:none;background:var(--brand);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;display:none}
+
+/* ---- 창 (iOS 시트) ---- */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:50}
+.modal.on{display:flex}
+.mbox{background:var(--bg);color:var(--text);padding:20px;border-radius:16px;max-width:720px;width:92%;max-height:88vh;overflow:auto;box-shadow:0 24px 60px rgba(0,0,0,.3);animation:sheet .25s ease-out}
+@keyframes sheet{from{opacity:0;transform:translateY(24px)}}
+.mbox h3{margin:0 0 14px;font-size:1.15rem;font-weight:700;text-align:center}
+.srow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;padding:12px 14px;background:var(--panel)}
+#setBody .srow:first-child,#setBody h3 + p + .srow{border-radius:12px 12px 0 0}
+#setBody .srow + .srow{box-shadow:inset 0 .5px 0 var(--sep)}
+#setBody .srow label{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:1 1 100%;flex-direction:row-reverse}
+#setBody .srow input[type=range]{flex:1}
+#setBody .srow > span{min-width:3em;color:var(--muted);font-size:.85rem}
+#setBody h3{text-align:left;font-size:.8rem;color:var(--muted);font-weight:600;margin:22px 4px 6px}
+.mbox > .srow:last-child{background:transparent;padding:16px 0 0;justify-content:center}
+.mbox > .srow:last-child .btn{min-width:10rem}
+.seg{display:inline-flex;gap:2px;background:var(--fill);border-radius:9px;padding:2px}
+.seg .btn{min-height:1.9rem;border-radius:7px;background:transparent;color:var(--text);font-size:.85rem;padding:.2rem .8rem}
+.seg .btn.on{background:var(--panel);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+#scriptBody .quick{background:var(--panel);border-radius:12px;padding:10px}
+#scriptBody .label{margin:14px 4px 6px}
+table{border-collapse:separate;border-spacing:0;width:100%;margin:8px 0;background:var(--panel);border-radius:12px;overflow:hidden}
+th,td{padding:10px 14px;text-align:center;box-shadow:inset 0 -.5px 0 var(--sep)}
+tr:last-child td{box-shadow:none}
+th{font-size:.8rem;color:var(--muted);font-weight:600}
+td:first-child{text-align:left}
+tr.hl td{font-weight:700;color:var(--brand)}
+.note{color:var(--muted);font-size:.84rem;line-height:1.6;margin:10px 4px}
+.help{background:var(--panel);border-radius:12px;padding:14px 16px}
+.help p{margin:0 0 10px;line-height:1.6}
+.help code{background:var(--fill);border-radius:6px;padding:0 .35em}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:rgba(30,30,32,.9);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:#fff;padding:12px 18px;border-radius:14px;display:none;z-index:60;max-width:90%;font-size:.92rem}
+#sosOv{position:fixed;inset:0;z-index:70;display:none;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:#FF3B30;color:#fff;text-align:center;padding:16px}
+#sosOv.on{display:flex;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{background:#B3261E}}
+#sosOv .big{font-size:4.2rem;font-weight:800}
+#sosOv .btn{font-size:1.4rem;font-weight:700;padding:1rem 2.2rem;background:#fff;color:#FF3B30;border-radius:999px}
+.myrow{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--panel)}
+.myrow + .myrow{box-shadow:inset 0 .5px 0 var(--sep)}
+.myrow span{flex:1}
+
+/* ---- 넓은 화면: 한 화면에 들어가게 ---- */
+@media (min-width:900px) and (min-height:700px){
+  main{gap:14px;padding:14px 18px}
+  section{padding:14px}
+  #right{gap:8px}
+  #inp{font-size:2rem;padding:.25rem .8rem}
+  #cands{min-height:3.5rem}
+  .pill,.skel.c{min-height:3.3rem}
+  .skel.c{height:3.3rem}
+  .sent,.skel.s{min-height:2.6rem}
+  .skel.s{height:2.6rem}
+  .sent{font-size:1.05rem;padding:.3rem .9rem}
+  .kbrow{margin:5px 0}
+  .key{min-height:2.55rem}
+  #ctl .btn{min-height:2.9rem}
+}
+/* ---- 휴대폰 ---- */
+@media (max-width:899px){
+  main{grid-template-columns:minmax(0,1fr);padding:10px;gap:10px}
+  header{flex-wrap:wrap;padding:10px 12px;gap:10px}
+  .sub,.chip .txt{display:none}
+  .logo{width:32px;height:32px;border-radius:8px}
+  .chips{margin-left:auto;gap:10px}
+  #inp{font-size:1.55rem}
+  .hbtns{order:4;width:100%;justify-content:space-between;border-top:.5px solid var(--sep);padding-top:6px}
+  .hbtns .btn{flex-direction:column;gap:1px;font-size:.68rem;min-height:2.6rem;padding:.2rem .4rem}
+  .hbtns .btn .i{width:1.35em;height:1.35em}
+  section{border-radius:16px;padding:12px}
+  #chat{height:auto;max-height:34vh;min-height:90px}
+  .quick{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}
+  .quick .btn{flex:none}
+  .pill{font-size:1.6rem}
+  #kbWrap{margin:0 -6px;border-radius:12px}
+  .kbrow{gap:4px}
+  .key{font-size:1.15rem;min-height:2.7rem;border-radius:6px}
+  #ctl{grid-template-columns:repeat(3,1fr)}
+  #ctl #bSay{grid-column:1/-1}
+  .mbox{width:100%;max-width:none;align-self:flex-end;border-radius:16px 16px 0 0;max-height:92vh}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none !important;transition:none !important}}
+</style></head>
+<body data-theme="light">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3.5 20.5l1.6-4.7A8.4 8.4 0 1 1 21 11.5z"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7.5 4v16M16.5 4v16M3 9.5h4.5M3 14.5h4.5M16.5 9.5H21M16.5 14.5H21"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7 16v-4M12 16V7M17 16v-7"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5.5h3V7a3 3 0 0 1-3 3M7 5.5H4V7a3 3 0 0 0 3 3"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .9-1 1.6v.4M12 17h.01"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 4.3 2.6 18a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0z"/><path d="M12 10v4M12 17.5h.01"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3.5l1.7 5 5 1.7-5 1.7-1.7 5-1.7-5-5-1.7 5-1.7z"/><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 6h14M12 6v13M8.5 19h7"/></symbol>
+  <symbol id="i-space" viewBox="0 0 24 24"><path d="M4 10v4h16v-4"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M21 5H9.5l-6.5 7 6.5 7H21a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><path d="M12.5 9.5l5 5M17.5 9.5l-5 5"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12l14-7-5 14-2.5-5.5z"/><path d="M11.5 13.5 19 5"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/></symbol>
+</svg>
+<header>
+  <div class="logo" aria-hidden="true"><svg class="i"><use href="#i-chat"/></svg></div>
+  <div>
+    <div class="brand">AAC 입력 도우미</div>
+    <div class="sub">대화를 보고 다음 글자·문장을 추천해요</div>
+  </div>
+  <div class="chips">
+    <span class="chip" id="chipSrv"><span class="dot"></span><span class="txt">연결 확인 중</span></span>
+    <label class="tg" title="대화 문맥 사용 켜기/끄기">문맥 <input type="checkbox" id="ctxSw" role="switch"></label>
+  </div>
+  <div class="hbtns">
+    <button class="btn" id="bScript"><svg class="i"><use href="#i-film"/></svg><span>대본</span></button>
+    <button class="btn" id="bCmp"><svg class="i"><use href="#i-chart"/></svg><span>모델 비교</span></button>
+    <button class="btn" id="bKsr"><svg class="i"><use href="#i-trophy"/></svg><span>결과</span></button>
+    <button class="btn" id="bHelp"><svg class="i"><use href="#i-help"/></svg><span>사용법</span></button>
+    <button class="btn" id="bSet"><svg class="i"><use href="#i-gear"/></svg><span>설정</span></button>
+  </div>
+</header>
+<main>
+  <section id="left">
+    <div data-row="e"><button class="btn sos" id="bSOS" data-dwell="2"><svg class="i"><use href="#i-alert"/></svg>도움 요청</button></div>
+    <div class="chathead"><h2>대화</h2><button class="btn link" id="bReset"><svg class="i"><use href="#i-reset"/></svg>초기화</button></div>
+    <div id="chat"></div>
+    <div class="prow" data-row="p">
+      <input id="pin" placeholder="상대방이 한 말" autocomplete="off">
+      <button class="btn sm" id="bMic" title="녹음"><svg class="i"><use href="#i-mic"/></svg></button>
+      <button class="btn sm primary" id="bPAdd" title="추가"><svg class="i"><use href="#i-up"/></svg></button>
+    </div>
+    <div id="micStatus"></div>
+    <div class="label" style="margin-top:12px">자주 쓰는 말</div>
+    <div class="quick" data-row="q" id="quick"></div>
+  </section>
+  <section id="right">
+    <div class="composer">
+      <div class="ctop"><h2>내가 하고 싶은 말</h2><div id="stat"></div><span id="busy"></span></div>
+      <input id="inp" inputmode="none" autocomplete="off" spellcheck="false" placeholder="말을 만들어요 · 초성만 쳐도 돼요">
+    </div>
+    <div>
+      <div class="label"><svg class="i"><use href="#i-sparkle"/></svg>다음 글자 <span class="hint">· 막대는 AI가 본 가능성</span></div>
+      <div id="cands" data-row="c"></div>
+    </div>
+    <div>
+      <div class="label" id="sentsLabel"><svg class="i"><use href="#i-chat"/></svg>이렇게 말할까요?</div>
+      <div id="sents" data-row="s"></div>
+    </div>
+    <div id="kbWrap"><div id="kb"></div></div>
+    <div id="ctl" data-row="ctl">
+      <button class="btn" id="bSpace"><svg class="i"><use href="#i-space"/></svg>띄어쓰기</button>
+      <button class="btn" id="bBack"><svg class="i"><use href="#i-back"/></svg>지우기</button>
+      <button class="btn" id="bUndo"><svg class="i"><use href="#i-undo"/></svg>되돌리기</button>
+      <button class="btn" id="bClear"><svg class="i"><use href="#i-x"/></svg>전체 지우기</button>
+      <button class="btn" id="bSave"><svg class="i"><use href="#i-star"/></svg>저장</button>
+      <button class="btn" id="bRead"><svg class="i"><use href="#i-sound"/></svg>읽기</button>
+      <button class="btn ok" id="bSay"><svg class="i"><use href="#i-send"/></svg>말하기</button>
+    </div>
+  </section>
+</main>
+<button id="switchBtn">선택</button>
+
+<div class="modal" id="mHelp"><div class="mbox"><h3>사용법</h3>
+  <div class="help">
+    <p><b>1. 상대방 말 넣기</b> — 왼쪽 아래에 입력하거나 마이크로 녹음. 이 말을 보고 추천해요. 입력창이 비어 있어도 답장을 추천해요.</p>
+    <p><b>2. 다음 글자</b> — 추천 막대의 글자를 누르면 한 글자가 한 번에 들어가요. 작은 막대는 AI가 본 가능성. <b>초성만 쳐도</b>(ㄱ) 감·고… 처럼 그 음절이 될 글자를 보여줘요.</p>
+    <p><b>3. 문장</b> — 추천 문장을 누르면 문장 전체가 들어가요.</p>
+    <p><b>4. 초성으로 말하기</b> — 초성만 이어서 치면(<code>ㅋㄷㄹ ㅎㄱㅇ</code>) 문장으로 펼쳐줘요 → 카드로 할게요.</p>
+    <p><b>5. 말하기</b> — 말하기를 누르면 소리로 읽고 대화에 올라가요. 위에 몇 번 아꼈는지 보여줘요.</p>
+    <p><b>그 밖에</b> — 저장(내 문구) · 되돌리기 · 도움 요청(화면 경보) · 설정에서 글자 크기, 어두운/고대비 화면, <b>머무르면 선택</b>(시선·헤드마우스), <b>스위치 스캔</b>(스페이스/엔터 한 개로 조작)</p>
+    <p class="note" style="margin:0">KoGPT2 + LoRA 로 대화 문맥을 보고 추천합니다. 입력 절감 수치는 시뮬레이션 결과이며, 실제 사용자 검증은 아직 하지 않았습니다.</p>
+  </div>
+  <div class="srow"><button class="btn primary" data-close>닫기</button></div></div></div>
+<div class="modal" id="mSet"><div class="mbox"><h3>설정</h3><div id="setBody"></div>
+  <div class="srow"><button class="btn primary" data-close>닫기</button></div></div></div>
+<div class="modal" id="mScript"><div class="mbox"><h3>시연 대본 — 누르면 상대방 말로 추가</h3>
+  <p class="note">발표자용. 마이크 대신 상대방 말을 바로 넣어요. (docs/DEMO_SCENARIOS.md)</p><div id="scriptBody"></div>
+  <div class="srow"><button class="btn primary" data-close>닫기</button></div></div></div>
+<div class="modal" id="mCmp"><div class="mbox"><h3>모델 비교 (같은 입력, 다음 글자 Top-5)</h3><div id="cmpBody"></div>
+  <div class="srow"><button class="btn primary" data-close>닫기</button></div></div></div>
+<div class="modal" id="mKsr"><div class="mbox"><h3>Test KSR (5,480문장, 높을수록 입력이 줄어듦)</h3>
+  <table>
+   <tr><th>모델</th><th>KSR</th></tr>
+   <tr><td>Prefix 4-gram</td><td>19.41%</td></tr>
+   <tr><td>Context 4-gram</td><td>21.25%</td></tr>
+   <tr><td>Prefix LSTM</td><td>22.70%</td></tr>
+   <tr><td>Context LSTM</td><td>23.43%</td></tr>
+   <tr><td>KoGPT2 + LoRA (prefix)</td><td>24.18%</td></tr>
+   <tr class="hl"><td>KoGPT2 + LoRA (context)</td><td>28.49%</td></tr>
+  </table>
+  <p class="note">문맥 효과: LoRA +4.31%p (95% CI [4.0, 4.63]) / LSTM +0.73%p<br>
+  LSTM은 글자 단위 Beam 1, KoGPT2는 토큰 단위 greedy 생성이라 디코딩 방식이 다름<br>
+  KSR은 시뮬레이션 지표이며 실제 AAC 사용자 검증은 아님</p>
+  <p class="note"><b>이 화면 기준 시뮬레이션</b> (Valid 300문장, Test 아님, KSR과 정의가 달라 직접 비교 불가)<br>
+  추천 없이 키보드만 쓸 때보다 LoRA context로 선택 횟수 46.24%, 스위치 스캔 단계 54.97% 감소 · 절감은 주로 다음 글자 후보에서 나옴</p>
+  <div class="srow"><button class="btn primary" data-close>닫기</button></div></div></div>
+<div id="toast"></div>
+<div id="sosOv" role="alertdialog" aria-label="도움 요청">
+  <div class="big">도와주세요!</div>
+  <div style="font-size:1.6rem">보호자를 불러주세요</div>
+  <button class="btn" id="bSOSx" data-dwell="2">괜찮아요 · 닫기</button>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const icon = n => '<svg class="i"><use href="#i-' + n + '"/></svg>';   // 위쪽 SVG 스프라이트의 아이콘
+const inp = $("#inp");
+const DEF = {size:2, theme:"light", ctx:true, speak:true, dwell:false, dwellSec:1.2, scan:false, scanSec:1.2, kb:true, rate:0.9, learn:false, jamo:true};
+let S = Object.assign({}, DEF);
+try { Object.assign(S, JSON.parse(localStorage.getItem("aac_s") || "{}")); } catch (e) {}
+function save(){ try { localStorage.setItem("aac_s", JSON.stringify(S)); } catch (e) {} }
+let hist = [];
+
+function toast(m){ const t=$("#toast"); t.textContent=m; t.style.display="block"; clearTimeout(toast.t); toast.t=setTimeout(()=>t.style.display="none", 3500); }
+const showCh = c => c === " " ? "␣" : c;
+
+/* ---------- 한글 조합 (두벌식) ---------- */
+const CHO=["ㄱ","ㄲ","ㄴ","ㄷ","ㄸ","ㄹ","ㅁ","ㅂ","ㅃ","ㅅ","ㅆ","ㅇ","ㅈ","ㅉ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+const JUNG=["ㅏ","ㅐ","ㅑ","ㅒ","ㅓ","ㅔ","ㅕ","ㅖ","ㅗ","ㅘ","ㅙ","ㅚ","ㅛ","ㅜ","ㅝ","ㅞ","ㅟ","ㅠ","ㅡ","ㅢ","ㅣ"];
+const JONG=["","ㄱ","ㄲ","ㄳ","ㄴ","ㄵ","ㄶ","ㄷ","ㄹ","ㄺ","ㄻ","ㄼ","ㄽ","ㄾ","ㄿ","ㅀ","ㅁ","ㅂ","ㅄ","ㅅ","ㅆ","ㅇ","ㅈ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+const VOW_COMBO={"ㅗㅏ":"ㅘ","ㅗㅐ":"ㅙ","ㅗㅣ":"ㅚ","ㅜㅓ":"ㅝ","ㅜㅔ":"ㅞ","ㅜㅣ":"ㅟ","ㅡㅣ":"ㅢ"};
+const JONG_COMBO={"ㄱㅅ":"ㄳ","ㄴㅈ":"ㄵ","ㄴㅎ":"ㄶ","ㄹㄱ":"ㄺ","ㄹㅁ":"ㄻ","ㄹㅂ":"ㄼ","ㄹㅅ":"ㄽ","ㄹㅌ":"ㄾ","ㄹㅍ":"ㄿ","ㄹㅎ":"ㅀ","ㅂㅅ":"ㅄ"};
+const VOW_SPLIT={}; Object.entries(VOW_COMBO).forEach(([k,v])=>VOW_SPLIT[v]=[k[0],k[1]]);
+const JONG_SPLIT={}; Object.entries(JONG_COMBO).forEach(([k,v])=>JONG_SPLIT[v]=[k[0],k[1]]);
+let st = {cho:"", jung:"", jong:""};
+const stEmpty = () => !st.cho && !st.jung && !st.jong;
+function comp(){
+  const {cho,jung,jong} = st;
+  if (cho && jung) return String.fromCharCode(0xAC00 + (CHO.indexOf(cho)*21 + JUNG.indexOf(jung))*28 + JONG.indexOf(jong));
+  return cho || jung || "";
+}
+function baseText(){ const v = inp.value; return stEmpty() ? v : v.slice(0, -1); }
+function jamo(j){
+  let base = baseText();
+  const commit = () => { base += comp(); st = {cho:"", jung:"", jong:""}; };
+  if (JUNG.includes(j)) {
+    if (st.jong) {
+      let first = "", second = st.jong;
+      if (JONG_SPLIT[st.jong]) { first = JONG_SPLIT[st.jong][0]; second = JONG_SPLIT[st.jong][1]; }
+      st.jong = first; commit();
+      st = {cho:second, jung:j, jong:""};
+    } else if (st.jung) {
+      const c = VOW_COMBO[st.jung + j];
+      if (c) st.jung = c; else { commit(); st = {cho:"", jung:j, jong:""}; }
+    } else if (st.cho) { st.jung = j; }
+    else { st = {cho:"", jung:j, jong:""}; }
+  } else {
+    if (st.jong) {
+      const c = JONG_COMBO[st.jong + j];
+      if (c) st.jong = c; else { commit(); st = {cho:j, jung:"", jong:""}; }
+    } else if (st.cho && st.jung) {
+      if (JONG.includes(j)) st.jong = j; else { commit(); st = {cho:j, jung:"", jong:""}; }
+    } else if (st.cho || st.jung) { commit(); st = {cho:j, jung:"", jong:""}; }
+    else { st = {cho:j, jung:"", jong:""}; }
+  }
+  inp.value = base + comp();
+  onChange();
+}
+function backspace(){
+  if (!stEmpty()) {
+    const base = baseText();
+    if (st.jong) st.jong = JONG_SPLIT[st.jong] ? JONG_SPLIT[st.jong][0] : "";
+    else if (st.jung) st.jung = VOW_SPLIT[st.jung] ? VOW_SPLIT[st.jung][0] : "";
+    else st.cho = "";
+    inp.value = base + comp();
+  } else { inp.value = inp.value.slice(0, -1); }
+  onChange();
+}
+function setText(t){ st = {cho:"", jung:"", jong:""}; inp.value = t; onChange(); }
+function addText(t){ const base = baseText() + comp(); st = {cho:"", jung:"", jong:""}; inp.value = base + t; onChange(); }
+
+/* ---------- 입력 비용 (키보드만 기준) ---------- */
+// 이 문장을 추천 없이 화면 키보드로만 치면 몇 번 눌러야 하는지 (src/aac/uisim.py 의 선택 횟수와 같은 규칙)
+const JAMO_SPLIT={"ㅘ":"ㅗㅏ","ㅙ":"ㅗㅐ","ㅚ":"ㅗㅣ","ㅝ":"ㅜㅓ","ㅞ":"ㅜㅔ","ㅟ":"ㅜㅣ","ㅢ":"ㅡㅣ",
+  "ㄳ":"ㄱㅅ","ㄵ":"ㄴㅈ","ㄶ":"ㄴㅎ","ㄺ":"ㄹㄱ","ㄻ":"ㄹㅁ","ㄼ":"ㄹㅂ","ㄽ":"ㄹㅅ","ㄾ":"ㄹㅌ","ㄿ":"ㄹㅍ","ㅀ":"ㄹㅎ","ㅄ":"ㅂㅅ"};
+const NEEDS_SHIFT="ㅃㅉㄸㄲㅆㅒㅖ";
+const jamoPress = j => [...(JAMO_SPLIT[j] || j)].reduce((n, x) => n + (NEEDS_SHIFT.includes(x) ? 2 : 1), 0);
+function kbCost(text){
+  let n = 0, mode = "ko";
+  const toMode = m => { if (mode !== m) { n++; mode = m; } };
+  for (const ch of text.replace(/ /g, " ")) {
+    if (ch === " " || "?.,!".includes(ch)) { n++; continue; }
+    if (ch >= "가" && ch <= "힣") {
+      toMode("ko");
+      const c = ch.charCodeAt(0) - 0xAC00;
+      n += jamoPress(CHO[Math.floor(c / 588)]) + jamoPress(JUNG[Math.floor((c % 588) / 28)]) + (c % 28 ? jamoPress(JONG[c % 28]) : 0);
+    } else if (CHO.includes(ch) || JUNG.includes(ch) || (ch && JONG.includes(ch))) { toMode("ko"); n += jamoPress(ch); }
+    else if ("0123456789%~-/".includes(ch)) { toMode("num"); n++; }
+    else n++;                                   // 키보드에 없는 글자: 1번으로 가정
+  }
+  return n;
+}
+// 조합 중인 자모(pend: 'ㄱ' / 'ㄱㅏ')에 키를 더 눌러 ch 가 될 수 있는지 (src/aac/hangul.py can_complete 와 같음)
+function canComplete(ch, pend){
+  const c = (ch || "").charCodeAt(0) - 0xAC00;
+  if (!pend || !(c >= 0 && c <= 11171) || CHO[Math.floor(c / 588)] !== pend[0]) return false;
+  if (pend.length === 1) return true;
+  const j = JUNG[Math.floor((c % 588) / 28)];
+  return j === pend[1] || (VOW_SPLIT[j] || [])[0] === pend[1];
+}
+// 초성 약어 입력 (src/aac/hangul.py initials / is_initials_input 과 같음). 'ㄴ ㅂㅌㅇ' -> 문장으로 펼치기
+const initialsOf = s => [...s].map(c => { const k = c.charCodeAt(0) - 0xAC00; return k >= 0 && k <= 11171 ? CHO[Math.floor(k / 588)] : c; }).join("");
+function isInitialsInput(s){
+  const t = s.trim();
+  return [...t].filter(c => CHO.includes(c)).length >= 2 && ![...t].some(c => (c >= "가" && c <= "힣") || JUNG.includes(c));
+}
+
+/* ---------- 화면 키보드 ---------- */
+// 데이터 문장의 약 2/3에 ? , . 숫자가 들어 있어서 기호 줄과 숫자 모드를 둔다
+// (scripts/eval_ui_sim.py 가 이 배치를 그대로 쓰므로 바꾸면 거기도 같이 고칠 것)
+const ROWS=[["ㅂ","ㅈ","ㄷ","ㄱ","ㅅ","ㅛ","ㅕ","ㅑ","ㅐ","ㅔ"],["ㅁ","ㄴ","ㅇ","ㄹ","ㅎ","ㅗ","ㅓ","ㅏ","ㅣ"],["⇧","ㅋ","ㅌ","ㅊ","ㅍ","ㅠ","ㅜ","ㅡ"],["?",".",",","!","123"]];
+const ROWS_NUM=[["1","2","3","4","5"],["6","7","8","9","0"],["%","~","-","/"],["?",".",",","!","가"]];
+const SHIFT={"ㅂ":"ㅃ","ㅈ":"ㅉ","ㄷ":"ㄸ","ㄱ":"ㄲ","ㅅ":"ㅆ","ㅐ":"ㅒ","ㅔ":"ㅖ"};
+let shift = false, numMode = false;
+function buildKb(){
+  const kb = $("#kb"); kb.innerHTML = "";
+  (numMode ? ROWS_NUM : ROWS).forEach((r, i) => {
+    const d = document.createElement("div"); d.className = "kbrow"; d.dataset.row = "k" + i;
+    r.forEach(k => {
+      const b = document.createElement("button");
+      const fn = !(CHO.includes(k) || JUNG.includes(k) || /^[0-9]$/.test(k));   // ⇧ 123 가 기호 키는 다른 색
+      b.className = "btn key" + (fn ? " fn" : "") + (k === "⇧" && shift ? " on" : "");
+      const lab = (k !== "⇧" && shift && SHIFT[k]) ? SHIFT[k] : k;
+      b.textContent = lab;
+      b.onclick = () => {
+        if (k === "⇧") { shift = !shift; buildKb(); return; }
+        if (k === "123" || k === "가") { numMode = !numMode; shift = false; buildKb(); return; }
+        if (CHO.includes(lab) || JUNG.includes(lab)) jamo(lab); else addText(lab);
+        if (shift) { shift = false; buildKb(); }
+      };
+      d.appendChild(b);
+    });
+    kb.appendChild(d);
+  });
+}
+
+/* ---------- 대화 / 추천 ---------- */
+const hhmm = t => { const d = new Date(t || Date.now()); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+function renderChat(){
+  const c = $("#chat"); c.innerHTML = "";
+  if (!hist.length) { c.innerHTML = '<div class="empty"><span class="ico">' + icon("chat") + '</span>상대방이 말하면 여기에 쌓여요<br>마이크로 녹음하거나 아래에 입력해 주세요</div>'; return; }
+  hist.forEach(h => {
+    const me = h.who === "나";
+    const row = document.createElement("div"); row.className = "msgrow" + (me ? " you" : "");
+    const av = document.createElement("div"); av.className = "av"; av.textContent = me ? "나" : "상대";
+    const d = document.createElement("div"); d.className = "msg " + (me ? "you" : "other"); d.textContent = h.text;
+    const tm = document.createElement("div"); tm.className = "time"; tm.textContent = hhmm(h.t);
+    row.append(av, d, tm); c.appendChild(row);
+  });
+  c.scrollTop = c.scrollHeight;
+}
+/* ---------- 되돌리기 (후보·문장·문구 선택, 전체 지우기) ---------- */
+let undoStack = [];
+function snap(){ undoStack.push({v: inp.value, st: Object.assign({}, st)}); if (undoStack.length > 50) undoStack.shift(); }
+function undo(){
+  const u = undoStack.pop(); if (!u) { toast("되돌릴 게 없어요"); return; }
+  st = u.st; inp.value = u.v; onChange();
+}
+const pick = f => () => { snap(); f(); };
+
+/* ---------- 내 문구 (이 브라우저에만 저장, 서버로 보내지 않음) ---------- */
+let MY = [];
+try { MY = JSON.parse(localStorage.getItem("aac_my") || "[]"); } catch (e) {}
+function saveMy(){ try { localStorage.setItem("aac_my", JSON.stringify(MY)); } catch (e) {} renderQuick(); }
+function addMy(t, quiet){
+  t = t.trim(); if (!t) return;
+  const m = MY.find(x => x.t === t);
+  if (m) m.n++; else MY.push({t, n: 1});
+  saveMy(); if (!quiet) toast("내 문구에 저장했어요: " + t);
+}
+function useMy(t){ const m = MY.find(x => x.t === t); if (m) { m.n++; saveMy(); } }
+// 지금 입력과 이어지는 내 문구 (많이 쓴 순) -> 서버 응답을 기다리지 않고 바로 보여줌
+function myMatches(){
+  if (!inp.value.trim()) return [];
+  return MY.filter(x => fits(x.t)).sort((a, b) => b.n - a.n).slice(0, 2).map(x => x.t);
+}
+const DEFAULT_QUICK = ["네","아니요","감사합니다","잠시만요","도와주세요","잘 모르겠어요"];
+function renderQuick(){
+  const q = $("#quick"); q.innerHTML = "";
+  const mine = [...MY].sort((a, b) => b.n - a.n).slice(0, 8).map(x => x.t);
+  [...mine, ...DEFAULT_QUICK.filter(t => !mine.includes(t))].forEach(t => {
+    const b = document.createElement("button"); b.className = "btn sm"; b.innerHTML = (mine.includes(t) ? icon("star") : ""); b.append(t);
+    b.onclick = pick(() => setText(t)); q.appendChild(b);
+  });
+}
+
+// 지금 화면 상태 -> 추천 요청 내용 {cur, pending}. null 이면 요청 안 함
+// 조합 중(초성 / 초성+중성)이면 확정된 앞부분(cur)과 조합 중 자모(pending)를 보내 그 음절을 완성하는 후보를 받는다
+// 종성까지 들어간 음절(감)은 다음 자모에 따라 갈라질 수 있어 완성된 글자로 본다 (src/aac/hangul.py 와 같은 규칙)
+function sugState(){
+  if (isInitialsInput(inp.value)) return {cur: inp.value, pending: ""};      // 초성만 쳤으면 문장 펼치기
+  if (S.jamo && st.cho && !st.jong) return {cur: baseText(), pending: st.cho + st.jung};
+  if (!stEmpty() && !(st.cho && st.jung)) return null;
+  return {cur: inp.value, pending: ""};
+}
+const sameState = (a, b) => !!a && !!b && a.cur === b.cur && a.pending === b.pending;
+// 추천 문장 t 가 지금 입력에서 이어질 수 있는지 (조합 중이면 그 음절이 완성될 수 있는 글자인지까지)
+function fits(t){
+  if (isInitialsInput(inp.value))                                           // 초성 입력: 문장의 초성이 친 초성으로 시작하면 OK
+    return initialsOf(t).replace(/\s+/g, " ").startsWith(inp.value.trim().replace(/\s+/g, " "));
+  const q = sugState();
+  if (q && q.pending) return t.startsWith(q.cur) && t.length > q.cur.length && canComplete(t[q.cur.length], q.pending);
+  return t.startsWith(inp.value) && t !== inp.value;
+}
+
+let reqId = 0, timer = null, lastCands = [], lastSents = [], lastQ = null;
+function onChange(){
+  if (!inp.value.trim()) { lastCands = []; lastSents = []; }
+  renderSug(lastCands, lastSents, lastQ);       // 내 문구는 바로, 모델 추천은 응답이 오면 갱신
+  // 초성 펼치기는 계산이 무거워서 입력이 멈춘 뒤에 요청 (치는 도중 요청이 쌓이지 않게)
+  clearTimeout(timer); timer = setTimeout(fetchSuggest, isInitialsInput(inp.value) ? 700 : 150);
+}
+inp.addEventListener("input", () => { st = {cho:"", jung:"", jong:""}; onChange(); });
+function renderSug(cands, sents, q){
+  lastCands = cands; lastSents = sents; lastQ = q;
+  const c = $("#cands"); c.innerHTML = "";
+  // 다른 상태에서 받은 후보는 누르면 엉뚱한 글자가 들어가므로 숨김
+  if (sameState(q, sugState())) cands.forEach(x => {
+    const b = document.createElement("button"); b.className = "btn pill"; b.textContent = showCh(x.c);
+    b.title = "가능성 " + Math.round(x.p * 100) + "%";
+    const pb = document.createElement("span"); pb.className = "pb";                 // 모델이 본 확률 막대
+    const bar = document.createElement("i"); bar.style.width = Math.max(4, Math.round(x.p * 100)) + "%";
+    pb.appendChild(bar); b.appendChild(pb);
+    b.onclick = pick(() => {
+      if (q.pending) { const base = baseText(); st = {cho:"", jung:"", jong:""}; inp.value = base + x.c; onChange(); }  // 조합 중 음절을 이 글자로 바꿈
+      else addText(x.c);
+    });
+    c.appendChild(b);
+  });
+  $("#sentsLabel").innerHTML = isInitialsInput(inp.value) ? icon("text") + "초성으로 펼친 문장" : icon("chat") + "이렇게 말할까요?";
+  const s = $("#sents"); s.innerHTML = "";
+  const mine = myMatches();
+  // 이전 입력 기준으로 온 추천 중 지금 입력과 안 맞는 건 숨김
+  const model = sents.filter(t => fits(t) && !mine.includes(t));
+  [...mine.map(t => [t, true]), ...model.map(t => [t, false])].forEach(([t, isMine]) => {
+    const b = document.createElement("button"); b.className = "btn sent" + (isMine ? " mine" : "");
+    const ic = document.createElement("span"); ic.className = "ic"; ic.innerHTML = icon(isMine ? "star" : "sparkle");
+    const tx = document.createElement("span"); tx.textContent = t;
+    b.append(ic, tx);
+    b.onclick = pick(() => { setText(t); if (isMine) useMy(t); }); s.appendChild(b);
+  });
+}
+async function fetchSuggest(){
+  const q = sugState();
+  if (!q) return;
+  // 비어 있어도 마지막 말이 상대방 말이면 답장 추천
+  const reply = !q.cur.trim() && !q.pending && S.ctx && hist.length > 0 && hist[hist.length - 1].who !== "나";
+  if (!q.cur.trim() && !q.pending && !reply) { renderSug([], [], q); return; }
+  const my = ++reqId; $("#busy").textContent = "AI 추천 중";
+  const stamp = Date.now();                       // 서버가 더 새 요청이 오면 이 요청을 계산 없이 버림
+  const init = isInitialsInput(q.cur);
+  if (init) skeleton("#sents", 3, "s"); else skeleton("#cands", 5, "c");
+  const post = part => fetch("/api/suggest", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({prev: hist.map(h => h.text), cur: q.cur, pending: q.pending, use_ctx: S.ctx, part: part, req: stamp})}).then(r => r.json());
+  try {
+    const a = await post("cands");                // 다음 글자 먼저 (빠름)
+    if (my !== reqId || a.stale) return;
+    renderSug(a.cands || [], [], q);
+    if ((a.cands || []).length || init) skeleton("#sents", 3, "s");
+    const b = await post("sents");                // 문장은 이어서 (느림)
+    if (my === reqId && !b.stale) renderSug(a.cands || [], b.sents || [], q);
+    setServer(true);
+  } catch (e) {
+    if (my === reqId) renderSug(lastCands, lastSents, lastQ);
+    setServer(false); toast("추천을 가져오지 못했어요: " + e);
+  }
+  finally { if (my === reqId) $("#busy").textContent = ""; }
+}
+// 응답을 기다리는 동안 빈자리에 반짝이는 자리표시 (버튼이 아니라 스캔·클릭 대상 아님)
+function skeleton(sel, n, cls){
+  const el = $(sel); if (el.querySelector(".btn")) return;
+  el.innerHTML = ""; for (let i = 0; i < n; i++) { const d = document.createElement("div"); d.className = "skel " + cls; el.appendChild(d); }
+}
+function setServer(ok){
+  const c = $("#chipSrv"); if (!c) return;
+  c.querySelector(".dot").className = "dot " + (ok ? "ok" : "bad");
+  c.querySelector(".txt").textContent = ok ? "AI 모델 연결됨" : "연결 끊김";
+}
+
+/* ---------- 읽기 / 확정 ---------- */
+function speak(t){
+  if (!t || !t.trim()) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t); u.lang = "ko-KR"; u.rate = S.rate;
+    const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.startsWith("ko"));
+    if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch (e) { toast("이 브라우저는 읽기를 지원하지 않아요"); }
+}
+function say(){
+  const t = inp.value.trim(); if (!t) return;
+  hist.push({who:"나", text:t, t:Date.now()}); renderChat();
+  if (S.speak) speak(t);
+  if (S.learn) addMy(t, true); else useMy(t);
+  undoStack = [];
+  showSaving(t);
+  setText("");
+}
+
+/* ---------- 절약 표시 (이번 문장에서 실제로 누른 횟수 vs 키보드만) ---------- */
+let presses = 0, tot = {used: 0, kb: 0};
+const NOT_COUNTED = ["bSay", "bRead", "bSave"];
+document.addEventListener("click", e => {          // 터치·머무르면 선택·스위치 스캔 모두 click 으로 들어옴
+  const b = e.target.closest(".btn");
+  if (!b || NOT_COUNTED.includes(b.id) || !(b.closest("#right") || b.closest("#quick"))) return;
+  presses++;
+  $("#stat").textContent = "지금까지 " + presses + "번 선택";
+}, true);
+function showSaving(t){
+  const kb = kbCost(t);
+  tot.used += presses; tot.kb += kb;
+  const pct = n => Math.round((1 - n.used / n.kb) * 100);
+  const cur = {used: presses, kb: kb};
+  $("#stat").innerHTML = (pct(cur) > 0 ? '<span class="save">' + pct(cur) + "% 절약</span>" : "")
+    + "<span>이번 문장 <b>" + presses + "번</b> 선택 · 키보드만이면 " + kb + "번</span>"
+    + "<span>· 대화 합계 " + tot.used + " / " + tot.kb + "번</span>";
+  presses = 0;
+}
+
+/* ---------- 도움 요청 (화면 경보 + 소리. 실제 보호자 호출/문자 발송은 아님) ---------- */
+let sosAudio = null;
+function sosOn(){
+  $("#sosOv").classList.add("on"); clearDwell();
+  try {
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain(); g.gain.value = 0.25;
+    o.connect(g); g.connect(ac.destination); o.start();
+    let hi = false; const iv = setInterval(() => { hi = !hi; o.frequency.value = hi ? 960 : 640; }, 450);
+    sosAudio = {ac, iv};
+  } catch (e) {}
+  speak("도와주세요");
+}
+function sosOff(){
+  $("#sosOv").classList.remove("on");
+  if (sosAudio) { clearInterval(sosAudio.iv); sosAudio.ac.close(); sosAudio = null; }
+  try { speechSynthesis.cancel(); } catch (e) {}
+}
+const sosShown = () => $("#sosOv").classList.contains("on");
+function addPartner(){
+  const t = $("#pin").value.trim(); if (!t) return;
+  hist.push({who:"상대", text:t, t:Date.now()}); renderChat(); $("#pin").value = ""; onChange();
+}
+
+/* ---------- 마이크 (Whisper) ---------- */
+let mr = null, chunks = [];
+$("#bMic").onclick = async () => {
+  const ms = $("#micStatus");
+  if (mr && mr.state === "recording") { mr.stop(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    mr = new MediaRecorder(stream); chunks = [];
+    mr.ondataavailable = e => chunks.push(e.data);
+    mr.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      $("#bMic").innerHTML = icon("mic"); ms.textContent = "인식 중…";
+      try {
+        const r = await fetch("/api/stt", {method:"POST", body:new Blob(chunks, {type:mr.mimeType})});
+        const j = await r.json();
+        if (j.error) ms.textContent = "⚠ " + j.error;
+        else { $("#pin").value = j.text || ""; ms.textContent = "인식 결과를 확인하고 '추가'를 눌러주세요"; }
+      } catch (e) { ms.textContent = "⚠ 인식 실패: " + e; }
+    };
+    mr.start(); $("#bMic").innerHTML = icon("stop"); ms.textContent = "녹음 중… 끝나면 정지를 눌러주세요";
+  } catch (e) { ms.textContent = "⚠ 마이크를 사용할 수 없어요: " + e; }
+};
+
+/* ---------- 머무르면 선택 ---------- */
+let dwellEl = null, dwellT = null;
+function clearDwell(){ clearTimeout(dwellT); if (dwellEl) dwellEl.classList.remove("dwelling"); dwellEl = null; }
+document.addEventListener("pointerover", e => {
+  if (!S.dwell) return;
+  const b = e.target.closest(".btn");
+  if (!b || b.disabled || b === dwellEl) return;
+  if (sosShown() && b.id !== "bSOSx") return;
+  clearDwell(); dwellEl = b;
+  const sec = S.dwellSec * (parseFloat(b.dataset.dwell) || 1);   // 도움 요청은 오작동 방지로 더 오래 머물러야 함
+  b.style.setProperty("--dw", sec + "s"); b.classList.add("dwelling");
+  dwellT = setTimeout(() => { b.classList.remove("dwelling"); b.click(); }, sec * 1000);
+});
+document.addEventListener("pointerout", e => {
+  if (!dwellEl) return;
+  const b = e.target.closest(".btn");
+  if (b === dwellEl && !(e.relatedTarget && dwellEl.contains(e.relatedTarget))) clearDwell();
+});
+
+/* ---------- 스위치 스캔 (행 → 버튼) ---------- */
+const SC = {lvl:0, ri:-1, ii:-1, rows:[], items:[], t:null, loops:0};
+const scanRows = () => [...document.querySelectorAll("[data-row]")].filter(r => r.offsetParent !== null && r.querySelector(".btn"));
+function clearScan(){ document.querySelectorAll(".scan-row,.scan-item").forEach(e => e.classList.remove("scan-row", "scan-item")); }
+function scanTick(){
+  clearScan();
+  if (SC.lvl === 0) {
+    SC.rows = scanRows(); if (!SC.rows.length) return;
+    SC.ri = (SC.ri + 1) % SC.rows.length;
+    const r = SC.rows[SC.ri]; r.classList.add("scan-row"); r.scrollIntoView({block:"nearest"});
+  } else {
+    const row = SC.rows[SC.ri]; if (!row) { SC.lvl = 0; SC.ri = -1; return; }
+    SC.items = [...row.querySelectorAll(".btn")];
+    SC.ii++;
+    if (SC.ii >= SC.items.length) { SC.ii = 0; SC.loops++; }
+    if (SC.loops >= 2) { SC.lvl = 0; SC.ri = -1; SC.ii = -1; SC.loops = 0; return scanTick(); }
+    row.classList.add("scan-row"); SC.items[SC.ii].classList.add("scan-item");
+  }
+}
+function scanStart(){
+  clearInterval(SC.t); clearScan(); SC.lvl = 0; SC.ri = -1; SC.ii = -1; SC.loops = 0;
+  if (S.scan) SC.t = setInterval(scanTick, S.scanSec * 1000);
+}
+function scanSelect(){
+  if (!S.scan) return;
+  if (sosShown()) { sosOff(); scanStart(); return; }   // 경보 중에는 스위치 한 번으로 닫기
+  if (SC.lvl === 0) {
+    if (SC.ri < 0) return;
+    SC.lvl = 1; SC.ii = -1; SC.loops = 0; scanTick();
+  } else {
+    const it = SC.items[SC.ii];
+    SC.lvl = 0; SC.ri = -1; SC.ii = -1; SC.loops = 0; clearScan();
+    if (it) it.click();
+  }
+  clearInterval(SC.t); SC.t = setInterval(scanTick, S.scanSec * 1000);
+}
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && sosShown()) { sosOff(); return; }
+  if (!S.scan) return;
+  const tag = (e.target.tagName || "").toLowerCase();
+  if (tag === "input" || tag === "textarea") return;
+  if (e.code === "Space" || e.code === "Enter") { e.preventDefault(); scanSelect(); }
+});
+$("#switchBtn").addEventListener("pointerdown", e => { e.preventDefault(); scanSelect(); });
+
+/* ---------- 설정 ---------- */
+function apply(){
+  document.body.dataset.theme = S.theme;
+  document.documentElement.style.setProperty("--fs", [0, 16, 19, 23, 28][S.size]);
+  $("#kbWrap").style.display = S.kb ? "" : "none";
+  $("#switchBtn").style.display = S.scan ? "block" : "none";
+  renderCtxChip();
+  save(); scanStart();
+}
+function seg(id, opts, key){
+  const el = $(id); el.innerHTML = "";
+  opts.forEach(([v, l]) => {
+    const b = document.createElement("button"); b.className = "btn sm" + (S[key] === v ? " on" : ""); b.textContent = l;
+    b.onclick = () => { S[key] = v; apply(); seg(id, opts, key); };
+    el.appendChild(b);
+  });
+}
+function buildSettings(){
+  $("#setBody").innerHTML = `
+   <div class="srow"><b>글자 크기</b><div class="seg" id="segSize"></div></div>
+   <div class="srow"><b>화면 색상</b><div class="seg" id="segTheme"></div></div>
+   <div class="srow"><label><input type="checkbox" id="tCtx"> 대화 문맥 사용</label></div>
+   <div class="srow"><label><input type="checkbox" id="tSpeak"> 말하기를 누르면 소리로 읽기</label></div>
+   <div class="srow"><label><input type="checkbox" id="tKb"> 화면 키보드 보이기</label></div>
+   <div class="srow"><label><input type="checkbox" id="tJamo"> 치는 중인 글자 미리 완성 (ㄱ만 쳐도 감·고·괜… 후보)</label></div>
+   <div class="srow"><label><input type="checkbox" id="tDwell"> 머무르면 선택 (시선·헤드마우스용)</label>
+     <input type="range" id="rDwell" min="0.5" max="3" step="0.1"> <span id="vDwell"></span></div>
+   <div class="srow"><label><input type="checkbox" id="tScan"> 스위치 스캔 (스페이스/엔터 또는 화면의 선택 버튼)</label>
+     <input type="range" id="rScan" min="0.5" max="3" step="0.1"> <span id="vScan"></span></div>
+   <div class="srow"><b>읽기 속도</b><input type="range" id="rRate" min="0.6" max="1.4" step="0.1"> <span id="vRate"></span></div>
+   <h3 style="margin-top:18px">내 문구</h3>
+   <p class="note">이 브라우저에만 저장되고 서버로 보내지 않아요. 입력창 아래 저장 버튼으로 추가해요.</p>
+   <div class="srow"><label><input type="checkbox" id="tLearn"> 말한 문장을 내 문구에 자동 저장</label></div>
+   <div id="myList"></div>`;
+  renderMyList();
+  seg("#segSize", [[1,"작게"],[2,"보통"],[3,"크게"],[4,"아주 크게"]], "size");
+  seg("#segTheme", [["light","밝게"],["dark","어둡게"],["contrast","고대비"]], "theme");
+  const bindT = (id, key) => { const e = $(id); e.checked = S[key]; e.onchange = () => { S[key] = e.checked; apply(); if (key === "ctx" || key === "jamo") onChange(); }; };
+  const bindR = (id, vid, key, unit) => { const e = $(id), v = $(vid); e.value = S[key]; v.textContent = S[key] + unit;
+    e.oninput = () => { S[key] = parseFloat(e.value); v.textContent = S[key] + unit; apply(); }; };
+  bindT("#tCtx", "ctx"); bindT("#tSpeak", "speak"); bindT("#tKb", "kb"); bindT("#tDwell", "dwell"); bindT("#tScan", "scan"); bindT("#tLearn", "learn"); bindT("#tJamo", "jamo");
+  bindR("#rDwell", "#vDwell", "dwellSec", "초"); bindR("#rScan", "#vScan", "scanSec", "초"); bindR("#rRate", "#vRate", "rate", "배");
+}
+function renderMyList(){
+  const el = $("#myList"); if (!el) return; el.innerHTML = "";
+  if (!MY.length) { el.innerHTML = '<p class="note">저장된 문구가 없어요</p>'; return; }
+  [...MY].sort((a, b) => b.n - a.n).forEach(x => {
+    const r = document.createElement("div"); r.className = "myrow";
+    const s = document.createElement("span"); s.textContent = x.t + "  (" + x.n + "회)";
+    const b = document.createElement("button"); b.className = "btn sm"; b.textContent = "✕ 삭제";
+    b.onclick = () => { MY = MY.filter(y => y !== x); saveMy(); renderMyList(); };
+    r.append(s, b); el.appendChild(r);
+  });
+}
+function openModal(id){ $(id).classList.add("on"); }
+const SCRIPT = [
+  ["카페", ["안녕하세요 주문하시겠어요?", "드시고 가세요 포장하세요?", "사이즈는 어떻게 하시겠어요?", "카드 결제 도와드릴게요"]],
+  ["음식점", ["어서오세요 몇 분이세요?", "주문 도와드릴까요?"]],
+  ["의류", ["찾으시는 거 있으세요?", "사이즈는 어떻게 되세요?"]],
+  ["소매점", ["봉투 필요하세요?", "결제는 어떻게 하시겠어요?"]],
+  ["생활서비스", ["어떤 머리 하시려고요?", "언제 예약하시겠어요?"]],
+  ["문맥 효과 (같은 '네')", ["몸이 어디 불편하세요?", "포인트 적립하시겠어요?"]],
+];
+function buildScript(){
+  const body = $("#scriptBody"); body.innerHTML = "";
+  SCRIPT.forEach(([name, lines]) => {
+    const h = document.createElement("div"); h.className = "label"; h.textContent = name; body.appendChild(h);
+    const row = document.createElement("div"); row.className = "quick";
+    lines.forEach(t => {
+      const b = document.createElement("button"); b.className = "btn sm"; b.textContent = t;
+      b.onclick = () => { $("#pin").value = t; addPartner(); $("#mScript").classList.remove("on"); };
+      row.appendChild(b);
+    });
+    body.appendChild(row);
+  });
+}
+$("#bScript").onclick = () => { buildScript(); openModal("#mScript"); };
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest(".modal").classList.remove("on"));
+$("#bSet").onclick = () => { buildSettings(); openModal("#mSet"); };
+$("#bKsr").onclick = () => openModal("#mKsr");
+$("#bHelp").onclick = () => openModal("#mHelp");
+$("#bCmp").onclick = async () => {
+  const body = $("#cmpBody"); body.textContent = "계산 중…"; openModal("#mCmp");
+  if (!inp.value.trim()) { body.textContent = "입력창에 두 글자 이상 넣은 뒤 다시 눌러주세요."; return; }
+  try {
+    const r = await fetch("/api/compare", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({prev: hist.map(h => h.text), cur: inp.value})});
+    const j = await r.json();
+    let h = "<p class='note'>입력: <b>" + inp.value.replace(/</g, "&lt;") + "</b></p><table><tr><th>모델</th><th>1위</th><th>2위</th><th>3위</th><th>4위</th><th>5위</th></tr>";
+    (j.rows || []).forEach(row => { h += "<tr>" + row.map(c => "<td>" + c + "</td>").join("") + "</tr>"; });
+    body.innerHTML = h + "</table>";
+  } catch (e) { body.textContent = "실패: " + e; }
+};
+
+/* ---------- 버튼 연결 ---------- */
+$("#bSpace").onclick = () => addText(" ");
+$("#bBack").onclick = backspace;
+$("#bClear").onclick = pick(() => setText(""));
+$("#bUndo").onclick = undo;
+$("#bSave").onclick = () => { if (inp.value.trim()) addMy(inp.value); else toast("저장할 문장을 먼저 입력해주세요"); };
+$("#bSOS").onclick = sosOn;
+$("#bSOSx").onclick = sosOff;
+$("#bRead").onclick = () => speak(inp.value);
+$("#bSay").onclick = say;
+$("#bPAdd").onclick = addPartner;
+$("#pin").addEventListener("keydown", e => { if (e.key === "Enter") addPartner(); });
+$("#bReset").onclick = () => { hist = []; presses = 0; tot = {used: 0, kb: 0}; $("#stat").textContent = ""; renderChat(); onChange(); };
+renderQuick();
+
+/* ---------- 시작 ---------- */
+(async () => {
+  try {
+    const h = await (await fetch("/api/health")).json(); setServer(!!h.ok);
+    if (!h.stt) { $("#bMic").disabled = true; $("#micStatus").textContent = "음성인식 모델이 없어요 (직접 입력해주세요)"; }
+  } catch (e) { setServer(false); }
+})();
+// 상단 '문맥 사용' 칩 = 설정의 대화 문맥 사용
+function renderCtxChip(){ $("#ctxSw").checked = !!S.ctx; }
+$("#ctxSw").onchange = () => { S.ctx = $("#ctxSw").checked; save(); onChange(); };
+renderCtxChip();
+buildKb(); renderChat(); apply();
+if (window.speechSynthesis) speechSynthesis.getVoices();
+</script></body></html>

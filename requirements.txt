@@ -1,0 +1,20 @@
+# 2026-11 로컬(Windows, Python 3.12.7, CPU)에서 실제로 돌려 확인한 버전으로 고정
+# torch 는 환경에 맞게 따로 설치하는 걸 권장:
+#   GPU 없음:  pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+#   Colab:     이미 설치된 torch 그대로 두고, 이 파일 대신 `pip install peft` 만 해도 됨
+torch==2.15.0
+transformers==5.22.1
+peft==0.21.2
+accelerate==1.15.0
+tokenizers==0.23.3
+safetensors==0.8.0
+huggingface_hub==2.4.0
+pandas==3.1.0
+numpy==2.5.4
+fastapi==0.162.0
+starlette==1.10.0
+uvicorn==0.54.0
+pydantic==2.14.2
+pytest==9.2.0
+# 음성인식(Whisper) 사용 시 ffmpeg 가 시스템에 설치되어 있어야 함 (없으면 음성 입력만 꺼지고 나머지는 동작)
+# peft import 에서 torchao 버전 오류가 나면: pip uninstall -y torchao
